@@ -1,0 +1,16 @@
+.git
+.secrets
+.env
+.env.*
+!.env.example
+**/.venv
+**/__pycache__
+**/*.pyc
+dbt/target
+dbt/dbt_packages
+dbt/logs
+dbt/.user.yml
+airflow/logs
+docker/data
+docker/logs
+graphify-out

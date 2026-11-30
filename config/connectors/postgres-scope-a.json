@@ -1,0 +1,23 @@
+{
+  "name": "scope-a-postgres",
+  "config": {
+    "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+    "tasks.max": "1",
+    "database.hostname": "postgres-scope-a",
+    "database.port": "5432",
+    "database.user": "${file:/run/secrets/postgres_cdc_credentials:username}",
+    "database.password": "${file:/run/secrets/postgres_cdc_credentials:password}",
+    "database.dbname": "oltp_topup_game",
+    "topic.prefix": "porto.postgres.scope_a",
+    "schema.include.list": "public",
+    "table.include.list": "public\\.(layanan_digital|produk_digital|detail_produk_isi_ulang|pelanggan|metode_pembayaran|pesanan|rincian_pesanan|percobaan_pembayaran|permintaan_pemenuhan|percobaan_pemenuhan|tujuan_pemenuhan|detail_tujuan_isi_ulang|unit_voucher|percobaan_penerbitan_voucher|kode_voucher|percobaan_pengiriman_voucher|program_promo|klaim_promo|penggunaan_promo|reseller|harga_reseller|rekening_saldo|deposit_saldo|percobaan_pembayaran_deposit|mutasi_saldo)",
+    "plugin.name": "pgoutput",
+    "slot.name": "porto_scope_a",
+    "publication.name": "porto_scope_a",
+    "publication.autocreate.mode": "disabled",
+    "snapshot.mode": "initial",
+    "topic.creation.default.partitions": "1",
+    "topic.creation.default.replication.factor": "1",
+    "provide.transaction.metadata": "true"
+  }
+}

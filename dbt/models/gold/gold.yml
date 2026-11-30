@@ -1,0 +1,146 @@
+version: 2
+
+models:
+  - name: kandidat_bagian_penjualan
+    description: Candidate paid top-up item or voucher unit, with paid and fulfilled values separated; not a published release.
+    columns:
+      - name: sistem_sumber
+        data_tests: [not_null]
+      - name: id_bagian
+        data_tests: [not_null]
+      - name: id_pesanan
+        data_tests: [not_null]
+  - name: game_commerce_item_terbayar
+    description: Paid order-line serving model for the B-7 Game Commerce dashboard; one row per paid line, including voucher lines still awaiting issuance/delivery.
+    columns:
+      - name: sistem_sumber
+        data_tests: [not_null]
+      - name: id_pesanan
+        data_tests: [not_null]
+      - name: id_rincian_pesanan
+        data_tests: [not_null]
+      - name: waktu_bayar
+        data_tests: [not_null]
+      - name: nilai_setelah_potongan
+        data_tests: [not_null]
+      - name: id_metode_pembayaran
+        data_tests: [not_null]
+      - name: biaya_snapshot
+        description: Nullable snapshot cost extended by quantity; NULL means unknown and is not treated as zero.
+      - name: estimasi_laba_kotor
+        description: Nullable item value after allocated discount less snapshot cost; not net profit.
+      - name: kelompok_promo
+        description: Identified consumed promo, no promo when order discount is zero, or unknown promo state when evidence conflicts or mapping is missing.
+        data_tests: [not_null]
+      - name: penanggung_diskon
+        description: Sponsor is unknown in current source data; NULL for no-promo rows.
+      - name: nominal_potongan_promo_order
+        description: Consumed promo discount at order grain, repeated on item rows; use one value per order, never sum across item rows.
+  - name: game_commerce_percobaan_pembayaran
+    description: Payment-attempt serving model for B-7; one row per attempt. Apply product/game filters through distinct paid-order membership to prevent duplicate attempts.
+    columns:
+      - name: sistem_sumber
+        data_tests: [not_null]
+      - name: id_pesanan
+        data_tests: [not_null]
+      - name: id_percobaan_pembayaran
+        data_tests: [not_null]
+      - name: waktu_percobaan
+        data_tests: [not_null]
+      - name: status_pembayaran
+        data_tests: [not_null]
+  - name: game_commerce_item_pemenuhan
+    description: One paid order line per recognized top-up/voucher item requiring fulfillment; shared contract for the B-7 funnel and operational queue.
+    columns:
+      - name: sistem_sumber
+        data_tests: [not_null]
+      - name: id_pesanan
+        data_tests: [not_null]
+      - name: id_rincian_pesanan
+        data_tests: [not_null]
+      - name: status_pemenuhan
+        data_tests: [not_null]
+      - name: terpenuhi
+        data_tests: [not_null]
+  - name: penjualan_harian
+    description: Daily paid-order metrics by WIB date, source OLTP, simulated origin zone and currency; parent orders are counted once.
+    columns:
+      - name: tanggal_wib
+        data_tests: [not_null]
+      - name: sistem_sumber
+        data_tests: [not_null]
+      - name: jumlah_pesanan_dibayar
+        data_tests: [not_null]
+  - name: penjualan_produk_harian
+    description: Paid item units and item value by WIB date, source, region, service, product and denomination; not net of unmodeled adjustments.
+    columns:
+      - name: tanggal_wib
+        data_tests: [not_null]
+      - name: nama_produk
+        data_tests: [not_null]
+  - name: pembayaran_harian
+    description: Payment-attempt outcomes by attempt date, source, origin zone and method; terminal attempt rate excludes pending and unknown.
+    columns:
+      - name: tanggal_wib
+        data_tests: [not_null]
+      - name: percobaan_terminal
+        data_tests: [not_null]
+      - name: rasio_pesanan_retry
+        description: Share of attempted orders for a method that required two or more attempts using that method.
+  - name: pemenuhan_harian
+    description: Fulfillment request outcomes by request date, with unresolved requests and success durations visible.
+    columns:
+      - name: tanggal_wib
+        data_tests: [not_null]
+      - name: jumlah_item_diminta
+        data_tests: [not_null]
+  - name: pembelian_ulang_kohor_30_hari
+    description: Ringkasan pelanggan menurut bulan transaksi berbayar pertama, termasuk jumlah yang kembali belanja dalam 30 hari. Identitas pelanggan dipisahkan per sistem sumber.
+    columns:
+      - name: bulan_kohor_wib
+        data_tests: [not_null]
+      - name: pelanggan_kohor
+        data_tests: [not_null]
+  - name: antrean_pemenuhan_operasional
+    description: >
+      One row per paid eligible order line still requiring fulfillment at snapshot. A top-up line
+      completes on fulfillment success; a voucher line completes when all units are delivered.
+      Waiting time starts at first successful payment; it is not an SLA. Post-payment refund state
+      is unavailable in current Silver/Gold, so this queue is pre-refund.
+    columns:
+      - name: sistem_sumber
+        data_tests: [not_null]
+      - name: id_pesanan
+        data_tests: [not_null]
+      - name: id_rincian_pesanan
+        data_tests: [not_null]
+      - name: waktu_bayar_wib
+        data_tests: [not_null]
+      - name: waktu_tunggu_menit
+        data_tests: [not_null]
+      - name: status_pemenuhan
+        data_tests: [not_null]
+  - name: funnel_tahapan_pesanan
+    description: >
+      Funnel harian berbasis kohort created_at. A paid order is fulfilled only when all recognized
+      top-up and voucher items are complete; voucher completion requires all units delivered.
+      Post-payment refund state is unavailable, so fulfillment is measured pre-refund.
+    columns:
+      - name: tanggal_wib
+        data_tests: [not_null]
+      - name: sistem_sumber
+        data_tests: [not_null]
+      - name: total_dibuat
+        data_tests: [not_null]
+  - name: analisis_promo_harian
+    description: >
+      Daily item-value summary by paid date, source, service, product, denomination, and promotion.
+      Distinct order count is non-additive across item dimensions. Profit and margin are NULL when
+      any item cost in a group is unknown; cost coverage is shown separately.
+    columns:
+      - name: tanggal_wib
+        data_tests: [not_null]
+      - name: sistem_sumber
+        data_tests: [not_null]
+      - name: kelompok_promo
+        data_tests: [not_null]

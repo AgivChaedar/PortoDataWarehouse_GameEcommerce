@@ -1,0 +1,27 @@
+version: 2
+
+sources:
+  - name: bronze
+    database: bronze
+    schema: bronze
+    description: >-
+      Raw Debezium CDC envelopes landed in source-aligned Bronze tables. Each
+      row is one Kafka record; source history remains immutable for this scope.
+    tables:
+      - name: pesanan
+      - name: rincian_pesanan
+      - name: percobaan_pembayaran
+      - name: permintaan_pemenuhan
+      - name: percobaan_pemenuhan
+      - name: produk_digital
+      - name: layanan_digital
+      - name: metode_pembayaran
+      - name: unit_voucher
+      - name: kode_voucher
+      - name: percobaan_pengiriman_voucher
+      - name: percobaan_penerbitan_voucher
+      - name: program_promo
+      - name: klaim_promo
+      - name: penggunaan_promo
+      - name: rekening_saldo
+      - name: mutasi_saldo

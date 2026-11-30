@@ -1,0 +1,423 @@
+# Services are added one approved setup stage at a time.
+name: ${COMPOSE_PROJECT_NAME:-porto-dwh}
+
+services:
+  mysql-oltp:
+    image: mysql:8.4.11-oraclelinux9
+    profiles: [oltp, oltp-mysql]
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Asia/Jakarta}
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/mysql_root_password
+      MYSQL_DATABASE: oltp_topup_game
+    secrets:
+      - mysql_root_password
+    command:
+      - --default-time-zone=+07:00
+      - --server-id=5401
+      - --log-bin=mysql-bin
+      - --binlog-format=ROW
+      - --binlog-row-image=FULL
+    ports:
+      - "127.0.0.1:13306:3306"
+    volumes:
+      - mysql_scope_a_data:/var/lib/mysql
+    mem_limit: 1g
+    cpus: 1.0
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "--silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 90s
+    networks:
+      project-local:
+        aliases: [mysql-scope-a]
+
+  postgres-oltp:
+    image: postgres:18.6-bookworm
+    profiles: [oltp, oltp-postgres]
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Asia/Jakarta}
+      POSTGRES_DB: oltp_topup_game
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - postgres_password
+    command: ["postgres", "-c", "timezone=Asia/Jakarta", "-c", "wal_level=logical"]
+    ports:
+      - "127.0.0.1:15432:5432"
+    volumes:
+      - postgres_scope_a_data:/var/lib/postgresql
+    mem_limit: 768m
+    cpus: 1.0
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks:
+      project-local:
+        aliases: [postgres-scope-a]
+
+  kafka:
+    image: apache/kafka:4.1.2
+    profiles: [kafka, clickhouse, metabase]
+    hostname: kafka
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Asia/Jakarta}
+      CLUSTER_ID: tc_BGCMVRTu1WIOlWGISxA
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT,HOST:PLAINTEXT
+      KAFKA_LISTENERS: CONTROLLER://:9093,INTERNAL://:9092,HOST://:19092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,HOST://localhost:19092
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_NUM_PARTITIONS: 1
+      KAFKA_DEFAULT_REPLICATION_FACTOR: 1
+      KAFKA_MIN_INSYNC_REPLICAS: 1
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_LOG_RETENTION_HOURS: ${PORTO_KAFKA_LOG_RETENTION_HOURS:-168}
+      KAFKA_LOG_RETENTION_BYTES: ${PORTO_KAFKA_LOG_RETENTION_BYTES:--1}
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx384m
+    ports:
+      - "127.0.0.1:19092:19092"
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    mem_limit: 640m
+    cpus: 1.0
+    healthcheck:
+      test: ["CMD", "/bin/bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/9092"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 45s
+    networks: [project-local]
+
+  connect:
+    image: quay.io/debezium/connect:3.4.3.Final
+    profiles: [connect]
+    hostname: connect
+    restart: unless-stopped
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      TZ: ${TZ:-Asia/Jakarta}
+      BOOTSTRAP_SERVERS: kafka:9092
+      GROUP_ID: porto-connect
+      CONFIG_STORAGE_TOPIC: porto.connect.configs
+      OFFSET_STORAGE_TOPIC: porto.connect.offsets
+      STATUS_STORAGE_TOPIC: porto.connect.status
+      REST_HOST_NAME: 0.0.0.0
+      CONNECT_CONFIG_STORAGE_REPLICATION_FACTOR: 1
+      CONNECT_OFFSET_STORAGE_REPLICATION_FACTOR: 1
+      CONNECT_OFFSET_STORAGE_PARTITIONS: 1
+      CONNECT_STATUS_STORAGE_REPLICATION_FACTOR: 1
+      CONNECT_STATUS_STORAGE_PARTITIONS: 1
+      CONNECT_CONFIG_PROVIDERS: file
+      CONNECT_CONFIG_PROVIDERS_FILE_CLASS: org.apache.kafka.common.config.provider.FileConfigProvider
+      CONNECT_CONFIG_PROVIDERS_FILE_PARAM_ALLOWED_PATHS: /run/secrets
+      KEY_CONVERTER: org.apache.kafka.connect.json.JsonConverter
+      VALUE_CONVERTER: org.apache.kafka.connect.json.JsonConverter
+      CONNECT_KEY_CONVERTER_SCHEMAS_ENABLE: "true"
+      CONNECT_VALUE_CONVERTER_SCHEMAS_ENABLE: "true"
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx384m
+    secrets:
+      - mysql_cdc_credentials
+      - postgres_cdc_credentials
+    ports:
+      - "127.0.0.1:18083:8083"
+    mem_limit: 768m
+    cpus: 1.0
+    healthcheck:
+      test: ["CMD-SHELL", "bash -ec 'exec 3<>/dev/tcp/127.0.0.1/8083'"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 90s
+    networks: [project-local]
+
+  clickhouse:
+    image: clickhouse:26.8.21.10-jammy
+    profiles: [clickhouse, metabase]
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Asia/Jakarta}
+      CLICKHOUSE_DB: bronze
+      CLICKHOUSE_USER: porto_admin
+      CLICKHOUSE_PASSWORD_FILE: /run/secrets/clickhouse_password
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    entrypoint:
+      - /bin/bash
+      - -ec
+      - >-
+        mkdir -p /etc/clickhouse-client/config.d;
+        echo "<config><user>$${CLICKHOUSE_USER:-porto_admin}</user><password>$$(cat /run/secrets/clickhouse_password)</password></config>" > /etc/clickhouse-client/config.d/client.xml;
+        exec /entrypoint.sh
+    secrets:
+      - clickhouse_password
+      - metabase_clickhouse_password
+    ports:
+      - "127.0.0.1:18123:8123"
+      - "127.0.0.1:19000:9000"
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+      - ./docker/clickhouse/init:/docker-entrypoint-initdb.d:ro
+      - ./docker/clickhouse/config.d/kafka.xml:/etc/clickhouse-server/config.d/kafka.xml:ro
+      - ./docker/clickhouse/users.d/metabase-reader.xml:/etc/clickhouse-server/users.d/metabase-reader.xml:ro
+      - ./docker/clickhouse/poc:/opt/porto-poc:ro
+    mem_limit: 1g
+    cpus: 1.0
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    healthcheck:
+      test: ["CMD-SHELL", "clickhouse-client --user=$$CLICKHOUSE_USER --password=\"$$(cat /run/secrets/clickhouse_password)\" --query 'SELECT 1' >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 90s
+    depends_on:
+      kafka:
+        condition: service_healthy
+    networks: [project-local]
+
+  metabase:
+    image: metabase/metabase:v0.63.18.x
+    profiles: [metabase]
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Asia/Jakarta}
+      JAVA_TIMEZONE: Asia/Jakarta
+      JAVA_OPTS: -Xmx384m
+      MB_DB_TYPE: h2
+      MB_DB_FILE: /metabase-data/metabase
+      MB_ANON_TRACKING_ENABLED: "false"
+      MB_AI_FEATURES_ENABLED: "false"
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - >-
+        export MB_ENCRYPTION_SECRET_KEY="$(cat /run/secrets/metabase_encryption_key)";
+        export MB_SESSION_SECRET_KEY="$(cat /run/secrets/metabase_session_key)";
+        exec /app/run_metabase.sh
+    ports:
+      - "127.0.0.1:13000:3000"
+    secrets:
+      - metabase_encryption_key
+      - metabase_session_key
+    volumes:
+      - metabase_data:/metabase-data
+    mem_limit: 1g
+    cpus: 1.0
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail -I http://localhost:3000/api/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 90s
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+    networks: [project-local]
+
+  airflow-metadata:
+    image: postgres:18.6-bookworm
+    profiles: [airflow]
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Asia/Jakarta}
+      POSTGRES_DB: airflow
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD_FILE: /run/secrets/airflow_metadata_password
+    secrets:
+      - airflow_metadata_password
+    volumes:
+      - airflow_metadata_data:/var/lib/postgresql
+    mem_limit: 512m
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks: [project-local]
+
+  airflow-init:
+    image: porto-dwh-airflow:3.3.2-dbt1.12.6
+    build:
+      context: .
+      dockerfile: docker/airflow/Dockerfile
+    profiles: [airflow]
+    restart: "no"
+    environment: &airflow-environment
+      TZ: ${TZ:-Asia/Jakarta}
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__DEFAULT_TIMEZONE: Asia/Jakarta
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: porto-admin:admin
+      AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-api-server:8080/execution/
+      AIRFLOW__CORE__FERNET_KEY_CMD: cat /run/secrets/airflow_fernet_key
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN_CMD: python /opt/airflow/porto-scripts/airflow_db_uri.py
+      AIRFLOW__API__SECRET_KEY_CMD: cat /run/secrets/airflow_api_secret
+      AIRFLOW__API_AUTH__JWT_SECRET_CMD: cat /run/secrets/airflow_jwt_secret
+      AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: "true"
+      AIRFLOW__API__WORKERS: "1"
+      AIRFLOW__DAG_PROCESSOR__PARSING_PROCESSES: "1"
+      AIRFLOW__DAG_PROCESSOR__MIN_FILE_PROCESS_INTERVAL: "30"
+    secrets: &airflow-secrets
+      - airflow_metadata_password
+      - airflow_fernet_key
+      - airflow_api_secret
+      - airflow_jwt_secret
+    depends_on:
+      airflow-metadata:
+        condition: service_healthy
+    command: ["db", "migrate"]
+    networks: [project-local]
+
+  airflow-api-server:
+    image: porto-dwh-airflow:3.3.2-dbt1.12.6
+    build:
+      context: .
+      dockerfile: docker/airflow/Dockerfile
+    profiles: [airflow]
+    restart: unless-stopped
+    environment: *airflow-environment
+    secrets: *airflow-secrets
+    ports:
+      - "127.0.0.1:18080:8080"
+    volumes:
+      - airflow_auth_data:/opt/airflow
+      - airflow_logs:/opt/airflow/logs
+    mem_limit: 512m
+    cpus: 0.5
+    depends_on:
+      airflow-metadata:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+    command: ["api-server"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/v2/monitor/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+    networks: [project-local]
+
+  airflow-scheduler:
+    image: porto-dwh-airflow:3.3.2-dbt1.12.6
+    build:
+      context: .
+      dockerfile: docker/airflow/Dockerfile
+    profiles: [airflow]
+    restart: unless-stopped
+    environment:
+      <<: *airflow-environment
+      DBT_PROJECT_DIR: /opt/porto/dbt
+      CLICKHOUSE_HOST: clickhouse
+      CLICKHOUSE_PORT: "8123"
+      DWH_ANALYTICS_INTERVAL_SECONDS: ${DWH_ANALYTICS_INTERVAL_SECONDS:-0}
+    secrets:
+      - airflow_metadata_password
+      - airflow_fernet_key
+      - airflow_api_secret
+      - airflow_jwt_secret
+      - clickhouse_password
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags:ro
+      - ./dbt:/opt/porto/dbt
+      - airflow_logs:/opt/airflow/logs
+    mem_limit: 768m
+    cpus: 1.0
+    depends_on:
+      airflow-metadata:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+    command: ["scheduler"]
+    healthcheck:
+      test: ["CMD", "airflow", "jobs", "check", "--job-type", "SchedulerJob", "--local"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    networks: [project-local]
+
+  airflow-dag-processor:
+    image: porto-dwh-airflow:3.3.2-dbt1.12.6
+    build:
+      context: .
+      dockerfile: docker/airflow/Dockerfile
+    profiles: [airflow]
+    restart: unless-stopped
+    environment: *airflow-environment
+    secrets: *airflow-secrets
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags:ro
+    mem_limit: 384m
+    cpus: 0.5
+    depends_on:
+      airflow-metadata:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+    command: ["dag-processor"]
+    networks: [project-local]
+
+secrets:
+  mysql_root_password:
+    file: ./.secrets/mysql_root_password
+  postgres_password:
+    file: ./.secrets/postgres_password
+  mysql_cdc_credentials:
+    file: ./.secrets/mysql_cdc_credentials
+  postgres_cdc_credentials:
+    file: ./.secrets/postgres_cdc_credentials
+  clickhouse_password:
+    file: ./.secrets/clickhouse_password
+  airflow_metadata_password:
+    file: ./.secrets/airflow_metadata_password
+  airflow_fernet_key:
+    file: ./.secrets/airflow_fernet_key
+  airflow_api_secret:
+    file: ./.secrets/airflow_api_secret
+  airflow_jwt_secret:
+    file: ./.secrets/airflow_jwt_secret
+  metabase_clickhouse_password:
+    file: ./.secrets/metabase_clickhouse_password
+  metabase_encryption_key:
+    file: ./.secrets/metabase_encryption_key
+  metabase_session_key:
+    file: ./.secrets/metabase_session_key
+
+volumes:
+  mysql_scope_a_data:
+  postgres_scope_a_data:
+  kafka_data:
+  clickhouse_data:
+  metabase_data:
+  airflow_metadata_data:
+  airflow_auth_data:
+  airflow_logs:
+
+networks:
+  project-local:
+    name: ${COMPOSE_PROJECT_NAME:-porto-dwh}-local

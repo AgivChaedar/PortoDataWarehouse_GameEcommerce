@@ -1,0 +1,45 @@
+<clickhouse>
+    <profiles>
+        <metabase_readonly>
+            <readonly>2</readonly>
+            <max_execution_time>60</max_execution_time>
+            <max_memory_usage>536870912</max_memory_usage>
+            <max_threads>2</max_threads>
+            <constraints>
+                <max_execution_time>
+                    <max>60</max>
+                </max_execution_time>
+                <max_memory_usage>
+                    <max>536870912</max>
+                </max_memory_usage>
+                <max_threads>
+                    <max>2</max>
+                </max_threads>
+            </constraints>
+        </metabase_readonly>
+    </profiles>
+    <users>
+        <metabase_reader>
+            <password_sha256_hex>4c29845f32f8c938796c839532def01714b74e8593e927374c35abcc7fa1c546</password_sha256_hex>
+            <networks>
+                <ip>::/0</ip>
+            </networks>
+            <profile>metabase_readonly</profile>
+            <quota>default</quota>
+            <grants>
+                <query>GRANT SELECT ON gold.*</query>
+                <query>GRANT SHOW TABLES ON gold.*</query>
+                <query>GRANT SHOW DATABASES ON gold.*</query>
+                <query>GRANT SELECT ON pemantauan.ringkasan_cdc</query>
+                <query>GRANT SELECT ON pemantauan.riwayat_perubahan</query>
+                <query>GRANT SELECT ON pemantauan.entitas_terkini</query>
+                <query>GRANT SELECT ON pemantauan.pelanggan_terkini</query>
+                <query>GRANT SHOW TABLES ON pemantauan.*</query>
+                <query>GRANT SHOW DATABASES ON pemantauan.*</query>
+                <query>GRANT SELECT ON system.columns</query>
+                <query>GRANT SELECT ON system.tables</query>
+                <query>GRANT SELECT ON system.databases</query>
+            </grants>
+        </metabase_reader>
+    </users>
+</clickhouse>

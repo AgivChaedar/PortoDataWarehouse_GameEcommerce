@@ -1,0 +1,132 @@
+version: 2
+
+models:
+  - name: pesanan_terkonformasi
+    description: One current order per source system and OLTP UUID. Contact email is intentionally excluded.
+    columns:
+      - name: sistem_sumber
+        data_tests: [not_null]
+      - name: id_pesanan
+        data_tests: [not_null]
+      - name: kode_pesanan
+        data_tests: [not_null]
+      - name: total_tagihan
+        data_tests: [not_null]
+  - name: rincian_pesanan_terkonformasi
+    description: One current order item per source system and OLTP UUID; customer contact data is not included.
+    columns:
+      - name: sistem_sumber
+        data_tests: [not_null]
+      - name: id_rincian_pesanan
+        data_tests: [not_null]
+      - name: id_pesanan
+        data_tests: [not_null]
+      - name: jumlah
+        data_tests: [not_null]
+  - name: percobaan_pembayaran_terkonformasi
+    description: One current payment attempt per source system and OLTP UUID.
+    columns:
+      - name: sistem_sumber
+        data_tests: [not_null]
+      - name: id_percobaan_pembayaran
+        data_tests: [not_null]
+      - name: status_pembayaran
+        data_tests: [not_null]
+  - name: pemenuhan_item_terkonformasi
+    description: One row per current fulfillment request, with item and attempt outcome summarized without target account identifiers.
+    columns:
+      - name: sistem_sumber
+        data_tests: [not_null]
+      - name: id_permintaan_pemenuhan
+        data_tests: [not_null]
+      - name: id_rincian_pesanan
+        data_tests: [not_null]
+  - name: produk_layanan_terkonformasi
+    description: Current digital products and service labels; no customer data.
+    columns:
+      - name: sistem_sumber
+        data_tests: [not_null]
+      - name: id_produk_digital
+        data_tests: [not_null]
+  - name: layanan_terkonformasi
+    description: Current service names used to group product metrics; no customer data.
+    columns:
+      - name: sistem_sumber
+        data_tests: [not_null]
+      - name: id_layanan_digital
+        data_tests: [not_null]
+  - name: metode_pembayaran_terkonformasi
+    description: Current payment method labels used to explain payment outcomes.
+    columns:
+      - name: sistem_sumber
+        data_tests: [not_null]
+      - name: id_metode_pembayaran
+        data_tests: [not_null]
+      - name: kode_metode_pembayaran
+        data_tests: [not_null]
+      - name: nama_metode_pembayaran
+        data_tests: [not_null]
+  - name: unit_voucher_terkonformasi
+    description: Current voucher units per fulfillment request; no customer credentials.
+    columns:
+      - name: sistem_sumber
+        data_tests: [not_null]
+      - name: id_unit_voucher
+        data_tests: [not_null]
+      - name: id_permintaan_pemenuhan
+        data_tests: [not_null]
+      - name: nomor_unit
+        data_tests: [not_null]
+  - name: pengiriman_voucher_terkonformasi
+    description: One current voucher unit with first successful simulated delivery; voucher code and contact are excluded.
+    columns:
+      - name: sistem_sumber
+        data_tests: [not_null]
+      - name: id_unit_voucher
+        data_tests: [not_null]
+  - name: program_promo_terkonformasi
+    description: Current promotional programs rules.
+    columns:
+      - name: sistem_sumber
+        data_tests: [not_null]
+      - name: id_program_promo
+        data_tests: [not_null]
+      - name: kode_program
+        data_tests: [not_null]
+  - name: penggunaan_promo_terkonformasi
+    description: Current promo code usage per order and claim.
+    columns:
+      - name: sistem_sumber
+        data_tests: [not_null]
+      - name: id_penggunaan_promo
+        data_tests: [not_null]
+      - name: id_pesanan
+        data_tests: [not_null]
+  - name: rekening_saldo_terkonformasi
+    description: One current account per source system and OLTP UUID; stored balance is not a period sum.
+    columns:
+      - name: sistem_sumber
+        data_tests: [not_null]
+      - name: id_rekening_saldo
+        data_tests: [not_null]
+      - name: id_reseller
+        data_tests: [not_null]
+      - name: jumlah_saldo
+        data_tests: [not_null]
+  - name: mutasi_saldo_terkonformasi
+    description: One current booked ledger entry per source system and OLTP UUID; debit sign is applied only in aggregations.
+    columns:
+      - name: sistem_sumber
+        data_tests: [not_null]
+      - name: id_mutasi_saldo
+        data_tests: [not_null]
+      - name: id_rekening_saldo
+        data_tests: [not_null]
+      - name: jenis_mutasi
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['deposit', 'pembelian', 'pengembalian']
+      - name: jumlah_mutasi
+        data_tests: [not_null]

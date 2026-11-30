@@ -1,0 +1,20 @@
+# Local credentials and environment overrides
+.env
+.env.*
+!.env.example
+.secrets/
+
+# Local service output and generated artifacts
+docker/data/
+docker/logs/
+airflow/logs/
+dbt/target/
+dbt/dbt_packages/
+dbt/logs/
+
+# Python environments and bytecode
+**/.venv/
+**/__pycache__/
+
+# AI tooling caches
+graphify-out/

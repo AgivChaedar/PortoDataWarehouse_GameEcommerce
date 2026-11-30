@@ -1,0 +1,14 @@
+<clickhouse>
+    <!-- Local 1 GiB sandbox: wide system log merges otherwise compete with CDC/dbt.
+         Smaller merge blocks trade throughput for memory, without changing rows. -->
+    <merge_tree>
+        <merge_max_block_size>512</merge_max_block_size>
+        <merge_max_block_size_bytes>1048576</merge_max_block_size_bytes>
+        <vertical_merge_algorithm_min_rows_to_activate>1</vertical_merge_algorithm_min_rows_to_activate>
+    </merge_tree>
+    <kafka>
+        <consumer>
+            <auto_offset_reset>smallest</auto_offset_reset>
+        </consumer>
+    </kafka>
+</clickhouse>

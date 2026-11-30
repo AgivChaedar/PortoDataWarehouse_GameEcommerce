@@ -1,0 +1,19 @@
+name: porto_dwh
+version: 1.0.0
+config-version: 2
+profile: porto_dwh
+model-paths: [models]
+macro-paths: [macros]
+test-paths: [tests]
+clean-targets: [target, dbt_packages]
+
+models:
+  porto_dwh:
+    silver:
+      +schema: silver
+      +materialized: table
+      +engine: MergeTree()
+    gold:
+      +schema: gold
+      +materialized: table
+      +engine: MergeTree()

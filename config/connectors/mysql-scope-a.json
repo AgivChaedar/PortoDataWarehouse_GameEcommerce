@@ -1,0 +1,22 @@
+{
+  "name": "scope-a-mysql",
+  "config": {
+    "connector.class": "io.debezium.connector.mysql.MySqlConnector",
+    "tasks.max": "1",
+    "database.hostname": "mysql-scope-a",
+    "database.port": "3306",
+    "database.user": "${file:/run/secrets/mysql_cdc_credentials:username}",
+    "database.password": "${file:/run/secrets/mysql_cdc_credentials:password}",
+    "database.server.id": "5402",
+    "topic.prefix": "porto.mysql.scope_a",
+    "database.include.list": "oltp_topup_game",
+    "table.include.list": "oltp_topup_game\\.(layanan_digital|produk_digital|detail_produk_isi_ulang|pelanggan|metode_pembayaran|pesanan|rincian_pesanan|percobaan_pembayaran|permintaan_pemenuhan|percobaan_pemenuhan|tujuan_pemenuhan|detail_tujuan_isi_ulang|unit_voucher|percobaan_penerbitan_voucher|kode_voucher|percobaan_pengiriman_voucher|program_promo|klaim_promo|penggunaan_promo|reseller|harga_reseller|rekening_saldo|deposit_saldo|percobaan_pembayaran_deposit|mutasi_saldo)",
+    "snapshot.mode": "initial",
+    "include.schema.changes": "false",
+    "schema.history.internal.kafka.bootstrap.servers": "kafka:9092",
+    "schema.history.internal.kafka.topic": "porto.schema-history.mysql.scope-a",
+    "topic.creation.default.partitions": "1",
+    "topic.creation.default.replication.factor": "1",
+    "provide.transaction.metadata": "true"
+  }
+}
