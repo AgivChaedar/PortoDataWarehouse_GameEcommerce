@@ -102,6 +102,8 @@ def specs():
              f"SELECT toDate(waktu_bayar,'Asia/Jakarta') AS tanggal_wib, sum(nilai_setelah_potongan) AS nilai_idr {sales} GROUP BY tanggal_wib ORDER BY tanggal_wib", common_item, {"graph.dimensions":["tanggal_wib"],"graph.metrics":["nilai_idr"],"graph.x_axis.title.text":"Tanggal (WIB)","graph.y_axis.title.text":"Nilai (IDR)"}),
         spec("daily_orders", "Pesanan dibayar per hari", 0, "line",
              f"SELECT toDate(waktu_bayar,'Asia/Jakarta') AS tanggal_wib, uniqExact(id_pesanan) AS pesanan {sales} GROUP BY tanggal_wib ORDER BY tanggal_wib", common_item, {"graph.dimensions":["tanggal_wib"],"graph.metrics":["pesanan"],"graph.x_axis.title.text":"Tanggal (WIB)","graph.y_axis.title.text":"Pesanan unik"}),
+        spec("top_game_sales", "Top game / layanan menurut nilai dibayar", 0, "row",
+             f"SELECT nama_layanan AS `Game / layanan`, sum(nilai_setelah_potongan) AS `Nilai dibayar (IDR)` {sales} GROUP BY nama_layanan ORDER BY `Nilai dibayar (IDR)` DESC LIMIT 10", common_item, {"graph.dimensions":["Game / layanan"],"graph.metrics":["Nilai dibayar (Rp)"],"graph.display_values":True}),
         spec("product_performance", "Kinerja produk dan cakupan biaya", 0, "table",
              f"SELECT nama_layanan AS `Game / layanan`, nama_produk_saat_pesan AS `Produk`, denominasi_saat_pesan AS `Denominasi`, uniqExact(id_pesanan) AS `Pesanan unik`, sum(nilai_setelah_potongan) AS `Nilai setelah diskon (IDR)`, sumIf(biaya_snapshot,biaya_snapshot IS NOT NULL) AS `Biaya tercatat (IDR)`, if(countIf(biaya_snapshot IS NULL)=0,sum(estimasi_laba_kotor),NULL) AS `Estimasi laba kotor (IDR)`, if(countIf(biaya_snapshot IS NULL)=0,sum(estimasi_laba_kotor)/nullIf(sum(nilai_setelah_potongan),0),NULL) AS `Margin (%)`, countIf(biaya_snapshot IS NOT NULL)/count() AS `Cakupan biaya (%)` {sales} GROUP BY nama_layanan,nama_produk_saat_pesan,denominasi_saat_pesan ORDER BY `Nilai setelah diskon (IDR)` DESC", common_item),
     ]
@@ -109,7 +111,7 @@ def specs():
         ("prod_sales", "Penjualan produk (IDR)", "sum(nilai_setelah_potongan)"),
         ("prod_profit", "Laba produk (IDR)", "if(countIf(biaya_snapshot IS NULL)=0,sum(estimasi_laba_kotor),NULL)"),
         ("prod_margin", "Margin produk", "if(countIf(biaya_snapshot IS NULL)=0,sum(estimasi_laba_kotor)/nullIf(sum(nilai_setelah_potongan),0),NULL)"),
-        ("prod_orders", "Order produk", "uniqExact(id_pesanan)"),
+        ("prod_units", "Unit terjual", "sum(jumlah)"),
         ("prod_cost_coverage", "Cakupan biaya snapshot (%)", "countIf(biaya_snapshot IS NOT NULL)/count()"),
     ]
     for key, title, expression in product_metrics:
@@ -121,14 +123,18 @@ def specs():
              f"SELECT nama_layanan AS `Game / layanan`, nama_produk_saat_pesan AS `Produk`, uniqExact(id_pesanan) AS `Order unik`, sum(nilai_setelah_potongan) AS `Nilai (IDR)`, sum(estimasi_laba_kotor)/nullIf(sum(nilai_setelah_potongan),0) AS `Margin estimasi (%)` {sales} GROUP BY nama_layanan,nama_produk_saat_pesan HAVING countIf(biaya_snapshot IS NULL)=0 AND sum(nilai_setelah_potongan)>0 AND sum(estimasi_laba_kotor)/sum(nilai_setelah_potongan)<0.10 ORDER BY `Nilai (IDR)` DESC", common_item,
              description="Ambang 10% adalah contoh pemeriksaan, bukan SLA atau klasifikasi kesehatan. Produk dengan biaya belum lengkap tidak dimasukkan."),
         spec("denomination_detail", "Produk dan denominasi", 1, "table",
-             f"SELECT nama_layanan AS `Game / layanan`, nama_produk_saat_pesan AS `Produk`, denominasi_saat_pesan AS `Denominasi`, uniqExact(id_pesanan) AS `Pesanan unik`, sum(nilai_setelah_potongan) AS `Nilai setelah diskon (IDR)`, if(countIf(biaya_snapshot IS NULL)=0,sum(biaya_snapshot),NULL) AS `Biaya snapshot (IDR)`, if(countIf(biaya_snapshot IS NULL)=0,sum(estimasi_laba_kotor),NULL) AS `Est. laba kotor (IDR)`, if(countIf(biaya_snapshot IS NULL)=0,sum(estimasi_laba_kotor)/nullIf(sum(nilai_setelah_potongan),0),NULL) AS `Est. margin (%)`, countIf(biaya_snapshot IS NULL) AS `Item tanpa biaya` {sales} GROUP BY nama_layanan,nama_produk_saat_pesan,denominasi_saat_pesan ORDER BY `Nilai setelah diskon (IDR)` DESC", common_item),
+             f"SELECT nama_layanan AS `Game / layanan`, nama_produk_saat_pesan AS `Produk`, denominasi_saat_pesan AS `Denominasi`, sum(jumlah) AS `Unit terjual`, uniqExact(id_pesanan) AS `Pesanan unik`, sum(nilai_setelah_potongan) AS `Nilai setelah diskon (IDR)`, if(countIf(biaya_snapshot IS NULL)=0,sum(biaya_snapshot),NULL) AS `Biaya snapshot (IDR)`, if(countIf(biaya_snapshot IS NULL)=0,sum(estimasi_laba_kotor),NULL) AS `Est. laba kotor (IDR)`, if(countIf(biaya_snapshot IS NULL)=0,sum(estimasi_laba_kotor)/nullIf(sum(nilai_setelah_potongan),0),NULL) AS `Est. margin (%)`, countIf(biaya_snapshot IS NULL) AS `Item tanpa biaya` {sales} GROUP BY nama_layanan,nama_produk_saat_pesan,denominasi_saat_pesan ORDER BY `Nilai setelah diskon (IDR)` DESC", common_item),
         spec("units_sold", "Ranking unit terjual", 1, "table",
              f"SELECT nama_layanan AS `Game / layanan`, nama_produk_saat_pesan AS `Produk`, denominasi_saat_pesan AS `Denominasi`, sum(jumlah) AS `Unit terjual`, uniqExact(id_pesanan) AS `Pesanan unik`, sum(nilai_setelah_potongan) AS `Nilai setelah diskon (Rp)` {sales} GROUP BY nama_layanan,nama_produk_saat_pesan,denominasi_saat_pesan ORDER BY `Unit terjual` DESC, `Nilai setelah diskon (Rp)` DESC", common_item),
+        spec("units_sold_chart", "Top 10 produk terlaris menurut unit terjual", 1, "row",
+             f"SELECT concat(nama_produk_saat_pesan, ' (', denominasi_saat_pesan, ')') AS `Produk & denominasi`, sum(jumlah) AS `Unit terjual` {sales} GROUP BY nama_produk_saat_pesan,denominasi_saat_pesan ORDER BY `Unit terjual` DESC LIMIT 10", common_item, {"graph.dimensions":["Produk & denominasi"],"graph.metrics":["Unit terjual"],"graph.display_values":True}),
     ]
     attempt_fields = (("date_filter", ATTEMPT, "waktu_percobaan"), ("source_filter", ATTEMPT, SOURCE),
                      ("method_filter", ATTEMPT, "nama_metode_pembayaran"))
     attempt_where = f"FROM {ATTEMPT} WHERE 1=1 [[AND {{{{date_filter}}}}]] [[AND {{{{source_filter}}}}]] [[AND {{{{method_filter}}}}]]"
     result += [
+        spec("payment_attempts", "Total percobaan bayar", 2, "scalar",
+             f"SELECT count() AS `Total percobaan bayar` {attempt_where}", attempt_fields),
         spec("payment_success", "Sukses pembayaran", 2, "scalar",
              f"SELECT countIf(status_pembayaran='succeeded')/nullIf(count(),0) AS `Sukses (%)` {attempt_where}", attempt_fields),
         spec("payment_failures", "Gagal", 2, "scalar",
@@ -140,7 +146,7 @@ def specs():
              f"SELECT tanggal_wib AS `Tanggal dibuat (WIB)`, sum(total_dibuat) AS `Dibuat`, sum(total_dibayar) AS `Dibayar`, sum(total_terpenuhi) AS `Terpenuhi`, sum(total_dibayar)/nullIf(sum(total_dibuat),0) AS `Dibayar (%)`, sum(total_terpenuhi)/nullIf(sum(total_dibuat),0) AS `Terpenuhi dari dibuat (%)`, sum(total_terpenuhi)/nullIf(sum(total_dibayar),0) AS `Terpenuhi dari dibayar (%)` FROM {FUNNEL} WHERE 1=1 [[AND {{{{date_filter}}}}]] [[AND {{{{source_filter}}}}]] GROUP BY tanggal_wib ORDER BY tanggal_wib",
              (("date_filter",FUNNEL,"tanggal_wib"),("source_filter",FUNNEL,SOURCE))),
         spec("payment_methods", "Percobaan pembayaran per metode", 2, "bar",
-             f"SELECT nama_metode_pembayaran AS `Metode`, count() AS `Percobaan`, countIf(status_pembayaran='succeeded') AS `Sukses`, countIf(status_pembayaran='failed') AS `Gagal`, countIf(status_pembayaran='pending') AS `Menunggu`, countIf(status_pembayaran='unknown') AS `Status tidak diketahui`, countIf(status_pembayaran='succeeded')/nullIf(count(),0) AS `Sukses (%)` {attempt_where} GROUP BY nama_metode_pembayaran ORDER BY `Percobaan` DESC", attempt_fields, {"graph.dimensions":["Metode"],"graph.metrics":["Sukses (%)"]}),
+             f"SELECT nama_metode_pembayaran AS `Metode`, count() AS `Percobaan`, countIf(status_pembayaran='succeeded') AS `Sukses`, countIf(status_pembayaran='failed') AS `Gagal`, countIf(status_pembayaran='pending') AS `Menunggu`, countIf(status_pembayaran='unknown') AS `Status tidak diketahui`, countIf(status_pembayaran='succeeded')/nullIf(count(),0) AS `Sukses (%)` {attempt_where} GROUP BY nama_metode_pembayaran ORDER BY `Percobaan` DESC", attempt_fields, {"graph.dimensions":["Metode"],"graph.metrics":["Sukses","Gagal"],"stackable.stack_type":"stacked","graph.display_values":True}),
          spec("queue_by_game", "Antrean unik per game / layanan", 2, "table",
               f"SELECT nama_layanan AS `Game / layanan`, uniqExact(id_pesanan) AS `Pesanan unik belum terpenuhi`, count() AS `Item belum terpenuhi`, uniqExactIf(id_pesanan,waktu_tunggu_menit>30) AS `Pesanan >30 menit (indikator)`, max(waktu_tunggu_menit) AS `Tunggu terlama (menit)`, max(waktu_snapshot_wib) AS `Snapshot (WIB)` FROM {QUEUE} WHERE 1=1 [[AND {{{{date_filter}}}}]] [[AND {{{{source_filter}}}}]] [[AND {{{{game_filter}}}}]] [[AND {{{{denomination_filter}}}}]] [[AND {{{{method_filter}}}}]] GROUP BY nama_layanan ORDER BY `Pesanan unik belum terpenuhi` DESC",
              (("date_filter",QUEUE,"waktu_bayar_wib"),("source_filter",QUEUE,SOURCE),("game_filter",QUEUE,"nama_layanan"),("denomination_filter",QUEUE,"denominasi"),("method_filter",QUEUE,"nama_metode_pembayaran"))),
@@ -161,6 +167,14 @@ def specs():
         result.append(spec(key,title,3,"scalar",f"SELECT {expression} AS `{title}` {promo_where}",promo_fields))
     compare = f"FROM {ITEM} WHERE 1=1 [[AND {{{{date_filter}}}}]] [[AND {{{{source_filter}}}}]] [[AND {{{{game_filter}}}}]] [[AND {{{{denomination_filter}}}}]]"
     result += [
+        spec("promo_compare_chart", "Perbandingan penjualan dan laba: dengan promo vs tanpa promo", 3, "bar",
+             f"SELECT kelompok_promo AS `Kelompok promo`, sum(nilai_setelah_potongan) AS `Nilai setelah diskon (IDR)`, if(countIf(biaya_snapshot IS NULL)=0,sum(estimasi_laba_kotor),NULL) AS `Est. laba kotor (IDR)` {compare} GROUP BY kelompok_promo ORDER BY kelompok_promo",
+             (("date_filter",ITEM,"waktu_bayar"),("source_filter",ITEM,SOURCE),("game_filter",ITEM,"nama_layanan"),("denomination_filter",ITEM,"denominasi_saat_pesan")),
+             {"graph.dimensions":["Kelompok promo"],"graph.metrics":["Nilai setelah diskon (Rp)","Est. laba kotor (Rp)"],"graph.display_values":True},
+             description="Pilihan promo sengaja tidak diterapkan agar kelompok non-promo tetap menjadi pembanding."),
+        spec("promo_detail_chart", "Penjualan dan diskon per program promo", 3, "row",
+             f"SELECT coalesce(nullIf(nama_promo,''),'Tanpa nama') AS `Promo`, sum(nilai_setelah_potongan) AS `Penjualan promo (IDR)` {promo_where} AND kelompok_promo='Dengan Promo' GROUP BY nama_promo ORDER BY `Penjualan promo (IDR)` DESC LIMIT 10",
+             promo_fields, {"graph.dimensions":["Promo"],"graph.metrics":["Penjualan promo (Rp)"],"graph.display_values":True}),
         spec("promo_compare", "Promo dibanding tanpa promo", 3, "table",
              f"SELECT kelompok_promo AS `Kelompok promo`, uniqExact(id_pesanan) AS `Pesanan unik`, sum(potongan_item) AS `Diskon item (IDR)`, sum(nilai_setelah_potongan) AS `Nilai setelah diskon (IDR)`, if(countIf(biaya_snapshot IS NULL)=0,sum(estimasi_laba_kotor),NULL) AS `Est. laba kotor (IDR)`, if(countIf(biaya_snapshot IS NULL)=0,sum(estimasi_laba_kotor)/nullIf(sum(nilai_setelah_potongan),0),NULL) AS `Est. margin (%)`, countIf(biaya_snapshot IS NOT NULL)/count() AS `Cakupan biaya (%)` {compare} GROUP BY kelompok_promo ORDER BY kelompok_promo", (("date_filter",ITEM,"waktu_bayar"),("source_filter",ITEM,SOURCE),("game_filter",ITEM,"nama_layanan"),("denomination_filter",ITEM,"denominasi_saat_pesan")), description="Pilihan promo sengaja tidak diterapkan agar kelompok non-promo tetap menjadi pembanding."),
         spec("promo_detail", "Rincian promo dan biaya", 3, "table",
@@ -223,62 +237,63 @@ def specs():
     payment_volume["sql"] = payment_volume["sql"].replace(" AS `Sukses (%)`", " AS `Sukses (%)`, countIf(status_pembayaran='failed')/nullIf(count(),0) AS `Gagal (%)`, countIf(status_pembayaran='unknown') AS `Status tidak diketahui`")
     payment_volume["settings"]["column_settings"][json.dumps(["name", "Gagal (%)"], separators=(",", ":"))] = {"number_style":"percent", "decimals":1}
     by_key["aov"]["description"] = "Nilai dibayar dibagi pesanan. Saat produk dipilih, angka menunjukkan rata-rata nilai produk terpilih per pesanan."
+    for key, note in CONTEXT_NOTES.items():
+        if key in by_key and not by_key[key]["description"]:
+            by_key[key]["description"] = note.replace("**", "")
     queue_where = queue["sql"].split(" FROM ", 1)[1].split(" GROUP BY ", 1)[0]
-    for tab in (0, 2):
-        result.append(spec("unfulfilled_" + str(tab), "Pesanan dibayar belum selesai", tab, "scalar",
-                           "SELECT uniqExact(id_pesanan) AS `Pesanan` FROM " + queue_where,
-                           tuple((name, model, field) for name, (model, field) in queue["fields"].items()),
-                            description="Pesanan yang telah dibayar dan masih menunggu penyelesaian."))
-    return sorted(result, key=lambda item: (item["tab"], item["display"] != "scalar"))
+    result.append(spec("unfulfilled_2", "Pesanan dibayar belum selesai", 2, "scalar",
+                       "SELECT uniqExact(id_pesanan) AS `Pesanan` FROM " + queue_where,
+                       tuple((name, model, field) for name, (model, field) in queue["fields"].items()),
+                       description="Pesanan yang telah dibayar dan masih menunggu penyelesaian."))
+    active_keys = {key for items in TAB_LAYOUT.values() for key, _, _ in items}
+    return sorted((item for item in result if item["key"] in active_keys), key=lambda item: (item["tab"], item["display"] != "scalar"))
+
+
+TAB_LAYOUT = {
+    0: [
+        ("paid_value", 5, 4), ("paid_orders", 5, 4), ("aov", 5, 4), ("summary_payment_success", 5, 4), ("summary_fulfillment_rate", 4, 4),
+        ("daily_value", 12, 7), ("daily_orders", 12, 7),
+        ("top_game_sales", 12, 7), ("summary_queue", 12, 7),
+        ("product_performance", 24, 8),
+    ],
+    1: [
+        ("prod_sales", 5, 4), ("prod_profit", 5, 4), ("prod_margin", 5, 4), ("prod_units", 5, 4), ("products_below_margin", 4, 4),
+        ("product_margin", 12, 7), ("low_margin_products", 12, 7),
+        ("units_sold_chart", 24, 7),
+        ("denomination_detail", 24, 8),
+    ],
+    2: [
+        ("payment_attempts", 5, 4), ("payment_success", 5, 4), ("payment_failures", 5, 4), ("fulfillment_rate", 5, 4), ("unfulfilled_2", 4, 4),
+        ("funnel_visual", 12, 7), ("payment_methods", 12, 7),
+        ("fulfillment_duration", 12, 7), ("failure_reasons", 12, 7),
+        ("queue_detail", 24, 8),
+    ],
+    3: [
+        ("promo_orders", 5, 4), ("promo_discount", 5, 4), ("promo_sales", 5, 4), ("promo_profit", 5, 4), ("promo_margin", 4, 4),
+        ("promo_compare_chart", 12, 7), ("promo_detail_chart", 12, 7),
+        ("promo_detail", 24, 8),
+    ],
+}
 
 
 def build_dashcards(plan, saved_cards, tab_ids):
     dashcards, pos = [], 0
+    by_key = {s["key"]: s for s in plan}
     for tab_index in range(4):
         col, row, row_height = 0, 0, 0
-        selected = [s for s in plan if s["tab"] == tab_index]
-        if tab_index == 2:
-            funnel_visual = next(s for s in selected if s["key"] == "funnel_visual")
-            selected.remove(funnel_visual)
-            selected.insert(next(i for i,s in enumerate(selected) if s["key"] == "funnel"), funnel_visual)
-            method_detail = next(s for s in selected if s["key"] == "payment_method_detail")
-            selected.remove(method_detail)
-            selected.insert(next(i for i,s in enumerate(selected) if s["key"] == "payment_methods") + 1, method_detail)
-        if tab_index == 0:
-            attention = next(s for s in selected if s["key"] == "unfulfilled_0")
-            selected.remove(attention)
-            selected.insert(next(i for i, s in enumerate(selected) if s["key"] == "product_performance"), attention)
-            queue_summary = next(s for s in selected if s["key"] == "summary_queue")
-            selected.remove(queue_summary)
-            selected.insert(next(i for i,s in enumerate(selected) if s["key"] == "product_performance"), queue_summary)
-        scalar_count = sum(s["display"] == "scalar" and s["key"] != "unfulfilled_0" for s in selected)
-        scalar_index = 0
-        for item in selected:
-            if item["key"] in CONTEXT_NOTES:
-                if col:
-                    row += row_height
-                    col, row_height = 0, 0
-                dashcards.append({"id": -(pos + 1), "card_id": None, "row": row, "col": 0,
-                    "size_x": 24, "size_y": 2, "dashboard_tab_id": tab_ids[tab_index], "parameter_mappings": [],
-                    "visualization_settings": {"text": CONTEXT_NOTES[item["key"]] + (f" [Lihat rincian pesanan](/dashboard/{DASHBOARD_ID}?tab={tab_ids[2]})" if item["key"] == "summary_queue" else ""),
-                        "virtual_card": {"display": "text", "dataset_query": {}, "visualization_settings": {}, "archived": False}}})
-                pos += 1
-                row += 2
-            card_id, mappings = saved_cards[item["key"]]
-            if item["key"] == "unfulfilled_0":
-                width = 24
-            elif item["display"] == "scalar":
-                width = 24 // scalar_count + (1 if scalar_index < 24 % scalar_count else 0)
-                scalar_index += 1
-            else:
-                width = 24 if item["display"] in ("table", "funnel") or item["key"] == "product_margin" else 12
-            height = 4 if item["display"] == "scalar" else 7 if item["display"] in ("line", "bar", "row") else 8
+        for key, width, height in TAB_LAYOUT[tab_index]:
+            if key not in by_key:
+                raise RuntimeError(f"Kartu layout tidak ditemukan di plan: {key}")
+            card_id, mappings = saved_cards[key]
             if col + width > 24:
                 row += row_height
                 col = 0
                 row_height = 0
-            dashcards.append({"id":-(pos+1),"card_id":card_id,"row":row,"col":col,"size_x":width,"size_y":height,
-                              "dashboard_tab_id":tab_ids[tab_index],"series":[],"visualization_settings":{},"parameter_mappings":mappings})
+            dashcards.append({
+                "id": -(pos + 1), "card_id": card_id, "row": row, "col": col,
+                "size_x": width, "size_y": height, "dashboard_tab_id": tab_ids[tab_index],
+                "series": [], "visualization_settings": {}, "parameter_mappings": mappings,
+            })
             pos += 1
             col += width
             row_height = max(row_height, height)
@@ -287,7 +302,7 @@ def build_dashcards(plan, saved_cards, tab_ids):
                 col = 0
                 row_height = 0
         if col:
-            row += height
+            row += row_height
     return dashcards
 
 

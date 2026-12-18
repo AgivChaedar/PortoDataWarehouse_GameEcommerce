@@ -630,16 +630,23 @@ python scripts/setup_scope_a_monitoring_dashboard.py --verify --record mysql=UUI
 
 Membuat dashboard lokal Metabase mudah dipindai oleh pemilik bisnis, tim komersial, dan tim operasional. Tampilkan empat halaman yang sudah ditetapkan, format Rupiah yang terbaca, tabel rincian selebar area dashboard, serta konteks seperlunya tanpa panel penjelasan teknis yang mendominasi.
 
-## Susunan halaman
+## Susunan halaman (Arsitektur Piramida 4-Layer)
 
-Pertahankan empat tab dan urutan berikut:
+Pertahankan empat tab dan urutan berikut, dengan alur baca kiri ke kanan dan atas ke bawah (ringkas ke rinci) pada setiap tab:
 
-1. **Ringkasan Bisnis** — KPI bisnis, tren penjualan dan pesanan, perhatian antrean, lalu tabel kinerja produk.
-2. **Analisis Produk** — KPI produk, perbandingan margin, daftar produk untuk ditinjau, lalu rincian produk dan denominasi.
-3. **Pembayaran & Pemenuhan** — status transaksi, funnel, kinerja metode pembayaran, ringkasan antrean, lalu rincian pesanan.
-4. **Analisis Promo** — KPI promo, perbandingan promo/nonpromo, konteks interpretasi singkat, lalu rincian promo.
+1. **Layer 1: Filter Bar (paling atas):** filter global di baris atas dengan urutan prioritas kiri ke kanan.
+2. **Layer 2: KPI Cards:** 5 kartu metrik ringkas sejajar satu baris sebagai jawaban cepat atas pertanyaan bisnis utama.
+3. **Layer 3: Visualisasi & Panel Diagnostik:** kombinasi grafik dan tabel ringkas diagnostik (kiri ke kanan, 12+12 kolom atau 24 kolom) untuk membaca tren, perbandingan, dan kandidat pemeriksaan.
+4. **Layer 4: Data Tabular Paling Bawah:** tabel rincian selebar penuh (24 kolom) di bagian paling bawah setiap tab untuk verifikasi angka dan unduh CSV/Excel.
 
-Gunakan hierarki dan grid Metabase yang seimbang. Letakkan tabel rincian utama selebar grid dashboard agar nama, angka, dan kolom penting dapat dibaca tanpa pemotongan yang tidak perlu. Kartu KPI boleh mengikuti lebar kolom native yang tersedia.
+Rincian susunan empat tab (selaras persetujuan pengguna 16 Desember 2026: satu kebenaran grain per halaman, visualisasi dulu, dan 1 tabel detail utama di Layer 4):
+
+1. **Ringkasan Bisnis:** Layer 2: 5 KPI (`Penjualan dibayar`, `Pesanan dibayar`, `Rata-rata nilai pesanan`, `Keberhasilan pembayaran`, `Keberhasilan pemenuhan`). Layer 3: tren harian nilai & pesanan (12+12), lalu `Top game / layanan menurut nilai dibayar` dan panel diagnostik `Pesanan belum selesai per game / layanan`. Layer 4: 1 tabel utama `Kinerja produk` (`Pembelian ulang per cohort 30 hari` dikeluarkan dari Tab 1 agar alur transaksi dan operasional fokus).
+2. **Analisis Produk:** Layer 2: 5 KPI (`Penjualan produk`, `Estimasi laba kotor`, `Margin produk`, `Unit terjual`, `Jumlah produk bermargin di bawah 10%`) agar KPI dan breakdown memakai satuan aditif yang sama. Layer 3: `Estimasi margin per produk` dan panel diagnostik `Produk dengan margin di bawah 10%`, lalu `Top 10 produk terlaris menurut unit terjual`. Layer 4: 1 tabel gabungan `Produk dan denominasi` (memuat unit terjual, pesanan unik, nilai, biaya, est. laba, dan margin).
+3. **Pembayaran & Pemenuhan:** Layer 2: 5 KPI (`Total percobaan bayar`, `Keberhasilan pembayaran`, `Pembayaran gagal`, `Keberhasilan pemenuhan`, `Pesanan dibayar belum selesai`). Layer 3: `Perjalanan pesanan` (funnel) dan `Percobaan pembayaran per metode` (sukses vs gagal), lalu `Durasi pemenuhan berhasil` dan panel diagnostik `Kode alasan gagal per metode`. Layer 4: 1 tabel operasional utama `Rincian pesanan belum selesai`.
+4. **Analisis Promo:** Layer 2: 5 KPI (`Pesanan promo`, `Diskon promo`, `Penjualan promo`, `Estimasi laba kotor promo`, `Margin promo`). Layer 3: `Perbandingan penjualan dan laba: dengan promo vs tanpa promo` dan `Penjualan dan diskon per program promo`. Layer 4: 1 tabel utama `Rincian promo dan biaya`.
+
+Gunakan hierarki dan grid Metabase yang seimbang. Letakkan tabel rincian utama selebar grid dashboard (24 kolom) di Layer 4 agar nama, angka, dan kolom penting dapat dibaca dan diekspor tanpa pemotongan yang tidak perlu. Kartu KPI sejajar 1 baris di Layer 2.
 
 ## Format angka dan bahasa
 

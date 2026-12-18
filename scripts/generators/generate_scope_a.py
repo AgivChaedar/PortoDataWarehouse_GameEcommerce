@@ -35,19 +35,19 @@ class Product:
 
 
 PRODUCTS = (
-    Product("sim-topup-a-100", "sim-game-a", "Top-up Simulasi A 100 Unit", "100 unit", Decimal("10000"), Decimal("8000"), "player_server"),
-    Product("sim-topup-b-50", "sim-game-b", "Top-up Simulasi B 50 Unit", "50 unit", Decimal("15000"), Decimal("12000"), "riot_tag"),
+    Product("sim-topup-a-100", "sim-game-a", "MLBB 86 Diamonds", "86 Diamonds", Decimal("10000"), Decimal("8000"), "player_server"),
+    Product("sim-topup-b-50", "sim-game-b", "MCGG 50 Diamonds", "50 Diamonds", Decimal("15000"), Decimal("12000"), "riot_tag"),
 )
 
 SERVICES = (
-    ("sim-game-a", "Game Simulasi A"),
-    ("sim-game-b", "Game Simulasi B"),
+    ("sim-game-a", "Mobile Legends: Bang Bang"),
+    ("sim-game-b", "Magic Chess: Go Go (MCGG)"),
 )
 
 PAYMENT_METHODS = (
-    ("qris", "QRIS Simulasi"),
-    ("e_wallet", "E-Wallet Simulasi"),
-    ("bank_transfer", "Transfer Bank Simulasi"),
+    ("qris", "QRIS"),
+    ("e_wallet", "E-Wallet"),
+    ("bank_transfer", "Transfer Bank (VA)"),
 )
 
 CUSTOMER_COLUMNS = ("id", "kode_pelanggan", "nama_pengguna", "nama_tampilan", "alamat_email", "waktu_dibuat", "waktu_diperbarui")
@@ -238,7 +238,7 @@ def order_sql(source: str, run_id: str, index: int, now: datetime, event_step: f
         payment_rows.append((payment_id, order_id, attempt_no, method_id, total, "pending", None, created_at, None, None, stable_id(source, run_id, f"payment-key:{index + 1}:{attempt_no}"), created_at))
         payment_table = insert_sql(source, "percobaan_pembayaran", ("id", "id_pesanan", "nomor_percobaan", "id_metode_pembayaran", "jumlah_pembayaran", "status_pembayaran", "kode_alasan_gagal", "waktu_dibuat", "waktu_hasil_diketahui", "referensi_penyedia", "kunci_idempotensi", "waktu_diperbarui"), [payment_rows[-1]])
         statements.append(payment_table)
-        reason = "simulated_payment_declined" if outcome == "failed" else None
+        reason = "payment_declined" if outcome == "failed" else None
         reference = f"sim-pay-{run_id}-{index + 1:04d}-{attempt_no}"
         statements.append(
             f"UPDATE percobaan_pembayaran SET status_pembayaran={quote(outcome)}, kode_alasan_gagal={quote(reason)}, "

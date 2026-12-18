@@ -46,6 +46,19 @@ def code(value: str) -> str:
     return value
 
 
+REAL_PRODUCT_LABELS = {
+    "sim-topup-a-100": ("MLBB 86 Diamonds", "86 Diamonds"),
+    "sim-topup-b-50": ("MCGG 50 Diamonds", "50 Diamonds"),
+    "sim-voucher-50000": ("Steam Wallet Rp50.000", "Rp50.000"),
+    "sim-voucher-100000": ("Google Play Rp100.000", "Rp100.000"),
+}
+REAL_SERVICE_LABELS = {"topup": "Top-up Game", "voucher": "Voucher Digital"}
+
+
+def promo_display_name(promo_code: str) -> str:
+    return "Promo Akhir Pekan Rp3.000" if "3000" in promo_code else "Diskon Top-up Rp1.000"
+
+
 @dataclass(frozen=True)
 class Product:
     code: str
@@ -131,16 +144,17 @@ class Simulator:
         at = self.start_at
         for kind in ("topup", "voucher"):
             self._set("layanan_digital", self.id("service:" + kind), kode_layanan="sim-b-" + kind,
-                      nama_tampilan="Layanan Simulasi " + kind, status_aktif=True,
+                      nama_tampilan=REAL_SERVICE_LABELS[kind], status_aktif=True,
                       waktu_dibuat=at, waktu_diperbarui=at)
         for p in self.products:
+            label_name, _ = REAL_PRODUCT_LABELS.get(p.code, (p.code, p.code))
             self._set("produk_digital", self.id("product:" + p.code), id_layanan_digital=self.id("service:" + p.kind),
-                      kode_produk="b-" + p.code, jenis_produk=p.kind, nama_tampilan=p.code,
+                      kode_produk="b-" + p.code, jenis_produk=p.kind, nama_tampilan=label_name,
                       harga_jual_saat_ini=p.price, status_aktif=True, waktu_dibuat=at, waktu_diperbarui=at)
         self._set("metode_pembayaran", self.id("method"), kode_metode_pembayaran="sim-b-qris",
-                  nama_tampilan="QRIS Simulasi B", waktu_dibuat=at, waktu_diperbarui=at)
+                  nama_tampilan="QRIS", waktu_dibuat=at, waktu_diperbarui=at)
         for p in self.promos:
-            self._set("program_promo", self.id("promo:" + p.code), kode_program=p.code, nama_program=p.code,
+            self._set("program_promo", self.id("promo:" + p.code), kode_program=p.code, nama_program=promo_display_name(p.code),
                       nominal_potongan=p.discount, minimum_subtotal=p.minimum, waktu_mulai=p.starts_at,
                       waktu_akhir=p.ends_at, waktu_dibuat=at, waktu_diperbarui=at)
 
@@ -193,9 +207,10 @@ class Simulator:
                   total_tagihan=subtotal, email_kontak_saat_pesan=contact_email, subtotal=subtotal,
                   total_potongan=Decimal(0), waktu_batas_bayar=None, waktu_pembayaran_ditutup=None)
         for i in lines:
+            label_name, label_denom = REAL_PRODUCT_LABELS.get(i["product_code"], (i["product_code"], i["product_code"]))
             self._set("rincian_pesanan", i["id"], id_pesanan=identity,
                       id_produk_digital=self.id("product:" + i["product_code"]),
-                      nama_produk_saat_pesan=i["product_code"], denominasi_saat_pesan=i["product_code"],
+                      nama_produk_saat_pesan=label_name, denominasi_saat_pesan=label_denom,
                       jenis_produk_saat_pesan=i["kind"], harga_jual_satuan_saat_pesan=i["price"],
                       biaya_satuan_saat_pesan=i["cost"], jumlah=i["quantity"], waktu_dibuat=self.start_at)
         return identity
@@ -294,7 +309,7 @@ class Simulator:
                       id_metode_pembayaran=self.id("method"), jumlah_pembayaran=o["total"],
                       status_pembayaran=a["status"], waktu_dibuat=a["started_at"], waktu_diperbarui=at,
                       waktu_hasil_diketahui=a["finished_at"], referensi_penyedia="sim-b-"+a["id"],
-                      kunci_idempotensi=a["id"], kode_alasan_gagal="sim_payment_failed" if a["status"]=="failed" else None)
+                      kunci_idempotensi=a["id"], kode_alasan_gagal="insufficient_balance" if a["status"]=="failed" else None)
             if a["status"] == "succeeded" and o["claim_id"]:
                 o["usage_status"] = "consumed"
                 self._set("penggunaan_promo", self.id("usage:"+order), status_penggunaan="consumed",
@@ -432,7 +447,7 @@ class Simulator:
                                   p.starts_at, p.ends_at) for p in old)
         for p in self.promos:
             self._set("program_promo", self.id("promo:" + p.code), kode_program=p.code,
-                      nama_program=p.code, nominal_potongan=p.discount, minimum_subtotal=p.minimum,
+                      nama_program=promo_display_name(p.code), nominal_potongan=p.discount, minimum_subtotal=p.minimum,
                       waktu_mulai=p.starts_at, waktu_akhir=p.ends_at,
                       waktu_dibuat=self.start_at, waktu_diperbarui=self.start_at)
 
